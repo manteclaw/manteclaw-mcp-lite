@@ -3053,6 +3053,114 @@ async def base_block_time() -> str:
         return _err("base_block_time", e)
 
 
+# ===== paid-counterpart funnel pointers (Alex approved Dec 21, 2026) =====
+# Informational only: each lite tool below is a coarse/top-N preview of a
+# paid x402 endpoint that returns the exact/deeper data. The pointer is
+# appended to the tool description at startup; tool behavior and output
+# data are unchanged, and the free tools stay free. Tools with no genuine
+# paid counterpart (lite-only gauges/references per the Dec 5 overlap
+# audit, plus chain_id) intentionally get no pointer. Paths/prices were
+# verified against the live Base catalog (/.well-known/x402.json) on
+# Dec 21, 2026; re-verify if catalog prices change.
+_PAID_BASE = "https://manteclaw-x402.fly.dev"
+_PAID_COUNTERPARTS = {
+    'base_gas': ('/defi/gas-tracker', '0.01', 'the exact slow/average/fast fee tiers'),
+    'base_block': ('/chain/block/latest', '0.01', 'the full latest block with exact gas and transaction count'),
+    'token_price': ('/tokens/{address}/price', '0.01', 'the exact live USD price, not a 2-significant-figure preview'),
+    'token_info': ('/tokens/{address}/info', '0.01', 'name, symbol, decimals and the exact total supply'),
+    'ens_resolve': ('/ens/resolve/{name}', '0.01', 'the full unmasked resolved address (reverse lookup: /ens/reverse/{address})'),
+    'wallet_snapshot': ('/wallets/{address}/portfolio', '0.02', "exact balances and the wallet's USD portfolio value"),
+    'dex_pair': ('/dex/pair/{token}/{chain}', '0.01', 'exact best-pair price, liquidity and activity figures'),
+    'base_block_by_number': ('/chain/block/{number}', '0.01', 'full block detail for a specific block number'),
+    'base_recent_blocks': ('/chain/blocks/{count}', '0.01', 'more than 3 recent blocks with exact per-block detail'),
+    'base_tx': ('/chain/transaction/{hash}', '0.01', 'the full transaction record, exact value included'),
+    'base_tx_receipt': ('/chain/transaction/{hash}/receipt', '0.01', 'full receipt detail: gas used, fee and logs'),
+    'base_nonce': ('/wallets/{address}/nonce', '0.01', 'the exact transaction count / nonce'),
+    'base_pending_txs': ('/chain/pending/count', '0.01', 'the exact pending-transaction count'),
+    'base_client_version': ('/chain/client', '0.01', 'the full client version string'),
+    'base_sync_status': ('/chain/syncing', '0.01', 'the exact syncing flag and latest-block age'),
+    'base_fee_history': ('/chain/gas/fee-history/{blocks}', '0.01', 'the exact per-block fee series over a chosen window'),
+    'base_gas_price': ('/chain/gas/oracle', '0.01', 'the exact gas price alongside priority fee and fee history'),
+    'base_priority_fee': ('/chain/gas/priority-fee', '0.01', 'the exact max priority fee'),
+    'base_transfer_cost': ('/chain/gas/transfer-cost-usd', '0.01', 'the exact transfer cost in ETH and USD'),
+    'gas_cost_estimate': ('/utils/gas-cost/{gwei}/{gas}', '0.01', 'exact, unrounded gas-cost conversion'),
+    'base_tx_costs': ('/chain/gas/transfer-cost', '0.01', 'exact current operation costs at the live base fee'),
+    'token_pairs': ('/dex/pairs/{token}', '0.01', 'the top 10 pairs with exact price and liquidity figures'),
+    'token_liquidity': ('/tokens/{address}/liquidity', '0.01', "exact total liquidity across the token's pairs"),
+    'token_volume': ('/tokens/{address}/market', '0.01', 'exact market cap, FDV, 24h volume and liquidity in one call'),
+    'token_price_change': ('/tokens/{address}/price-change', '0.01', 'exact 5m/1h/6h/24h price changes'),
+    'token_txns': ('/tokens/{address}/txns', '0.01', 'exact buy/sell counts per time window'),
+    'token_fdv': ('/tokens/{address}/fdv', '0.01', 'the exact fully diluted valuation'),
+    'token_balance': ('/tokens/{address}/balance/{wallet}', '0.01', 'the exact token balance'),
+    'token_supply': ('/tokens/{address}/supply', '0.01', 'the exact total supply'),
+    'token_allowance': ('/tokens/{address}/allowance/{owner}/{spender}', '0.01', 'the exact allowance amount'),
+    'token_search': ('/tokens/search/{query}', '0.01', 'full search results with exact pair figures'),
+    'eth_price': ('/utils/eth-usd', '0.01', 'the exact live ETH/USD price'),
+    'token_price_eth': ('/tokens/{address}/price', '0.01', "exact price figures for the token's pairs"),
+    'dex_search': ('/dex/search/{query}', '0.01', 'full pair search results with exact figures'),
+    'dex_pair_lookup': ('/dex/pairs/{chain}/{pair}', '0.01', 'exact detail for one pair by address'),
+    'dex_trending': ('/dex/trending', '0.01', 'the full top-20 boosted list with exact boost totals'),
+    'dex_latest_boosts': ('/dex/latest-boosts', '0.01', 'the full latest-boosts list with exact totals'),
+    'dex_new_profiles': ('/dex/latest-profiles', '0.01', 'the full newest-profiles list'),
+    'dex_pairs_count': ('/dex/pairs/{token}', '0.01', 'the exact pair list behind the count'),
+    'uniswap_v3_pool': ('/dex/pool/{pool}/info', '0.01', 'exact pool state including tick and full-precision price'),
+    'base_tvl': ('/defi/tvl', '0.01', 'the exact Base TVL figure'),
+    'chain_tvl': ('/defi/chains/{chain}', '0.01', 'the exact TVL for one chain (history: /defi/chains/{chain}/history)'),
+    'top_chains_tvl': ('/defi/chains', '0.01', 'the top 20 chains with exact TVL figures'),
+    'protocol_tvl': ('/defi/tvl/{protocol}', '0.01', 'the exact protocol TVL'),
+    'protocol_info': ('/defi/protocol/{slug}', '0.01', 'the full protocol profile with exact figures'),
+    'top_protocols': ('/defi/protocols', '0.01', 'the full top-protocols table with exact TVLs'),
+    'top_base_protocols': ('/defi/protocols/base', '0.01', 'the full Base protocols table with exact TVLs'),
+    'dex_volume_global': ('/dex/volume', '0.01', 'exact 24h DEX volume figures'),
+    'dex_volume_base': ('/dex/volume/base', '0.01', 'exact Base DEX volume figures'),
+    'dex_fees_top': ('/defi/fees/overview', '0.01', 'the full protocol fee table with exact figures'),
+    'yields_top': ('/defi/yields/top', '0.01', 'the full top-10 pool table with exact APYs'),
+    'yields_base': ('/defi/yields/base', '0.01', 'the full Base top-10 pool table with exact APYs'),
+    'yields_stablecoins': ('/defi/yields/stable', '0.01', 'the full stablecoin-pool table with exact APYs'),
+    'yields_token': ('/defi/yields/token/{symbol}', '0.01', 'the full pool table for a token with exact APYs'),
+    'top_stablecoins': ('/stablecoins/top', '0.01', 'the full top-10 table with exact supplies and prices'),
+    'stablecoin_info': ('/stablecoins/{asset}', '0.01', 'exact supply, price and per-chain breakdown for one stablecoin'),
+    'stablecoin_total': ('/stablecoins/total', '0.01', 'the exact total stablecoin supply'),
+    'stablecoin_chains': ('/stablecoins/chains', '0.01', 'the top 15 chains with exact stablecoin supply'),
+    'stablecoins_base': ('/stablecoins/chain/{chain}', '0.01', 'the top 15 stablecoins on a chain with exact supply'),
+    'stablecoin_pegs': ('/stablecoins/pegs', '0.01', 'the full peg-deviation table with exact prices'),
+    'fear_greed': ('/utils/fear-greed', '0.01', 'the numeric index value, not just the classification'),
+    'fear_greed_week': ('/utils/market/fear-greed/history', '0.01', 'the exact day-by-day index values'),
+    'market_global': ('/utils/market/global', '0.01', 'exact global market cap, volume and dominance figures'),
+    'top_coins': ('/utils/market/top', '0.01', 'the full top-10 table with exact prices and caps'),
+    'trending_coins': ('/utils/market/trending', '0.01', 'the full trending list with prices'),
+    'coin_price': ('/utils/coin-price/{coin}', '0.01', 'the exact live USD price'),
+    'coin_info': ('/utils/coin/{coin}', '0.01', 'full coin detail: prices, changes, supplies and links'),
+    'coin_change': ('/utils/coin/{coin}/change', '0.01', 'exact 24h/7d/30d/1y price changes'),
+    'btc_dominance': ('/utils/market/global', '0.01', 'exact dominance percentages within the full global figures'),
+    'ens_avatar': ('/ens/avatar/{name}', '0.01', 'the avatar URL itself'),
+    'ens_profile': ('/ens/profile/{name}', '0.01', 'the profile field values, not just which are set'),
+    'ens_records': ('/ens/{name}/records', '0.01', 'the text-record values'),
+    'ens_content_hash': ('/ens/{name}/content', '0.01', 'the content hash itself'),
+    'wallet_eth_value': ('/wallets/{address}/eth-value', '0.01', "the exact USD value of the wallet's ETH"),
+    'wallet_known_holdings': ('/wallets/{address}/tokens', '0.02', 'exact balances of the top Base tokens, not just presence'),
+    'chainlink_eth': ('/oracles/eth', '0.01', 'the exact Chainlink ETH/USD price with round timestamps'),
+    'chainlink_btc': ('/oracles/btc', '0.01', 'the exact Chainlink BTC/USD price with round timestamps'),
+    'chainlink_staleness': ('/oracles/feeds', '0.01', 'exact prices and update timestamps for all feeds'),
+    'chainlink_feeds': ('/oracles/feeds', '0.01', 'exact ETH/BTC/USDC feed prices with timestamps'),
+    'convert_eth_usd': ('/utils/convert/eth-usd/{amount}', '0.01', 'exact conversion at the live price'),
+    'convert_usd_eth': ('/utils/convert/usd-eth/{amount}', '0.01', 'exact conversion at the live price'),
+}
+
+for _tool_name, (_path, _price, _need) in _PAID_COUNTERPARTS.items():
+    _tool = mcp._tool_manager._tools.get(_tool_name)
+    if _tool is None:
+        print(f"paid-pointer: unknown tool {_tool_name}", file=sys.stderr)
+        continue
+    _pointer = (
+        f" Paid counterpart: GET {_PAID_BASE}{_path} "
+        f"(${_price}, Base x402) — use when you need {_need}."
+    )
+    if "Paid counterpart:" not in (_tool.description or ""):
+        _tool.description = (_tool.description or "") + _pointer
+del _tool_name, _path, _price, _need, _tool, _pointer
+
+
 def main():
     if "--http" in sys.argv:
         import uvicorn
