@@ -87,6 +87,10 @@ SOLANA_CATALOG_URL = "https://manteclaw-x402-solana.fly.dev/catalog"
 XRPL_CATALOG_URL = "https://manteclaw-x402-xrpl.fly.dev/catalog"
 CARDANO_CATALOG_URL = "https://manteclaw-x402-cardano.fly.dev/catalog"
 POLYGON_CATALOG_URL = "https://manteclaw-x402-polygon.fly.dev/catalog"
+REGISTRY_SIGNUP_URL = "https://manteclaw-x402-registry.fly.dev/signup"
+REGISTRY_LOOKUP_URL = "https://manteclaw-x402-registry.fly.dev/receipts/lookup"
+REGISTRY_BADGE_TEMPLATE = "https://manteclaw-x402-registry.fly.dev/badge/{namespace}.svg"
+REGISTRY_VERIFY_TEMPLATE = "https://manteclaw-x402-registry.fly.dev/verify/{namespace}"
 
 # Well-known Base token contracts (public constants, same as paid service).
 USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
@@ -437,7 +441,10 @@ mcp = FastMCP(
         f"209 on Solana (holder breakdowns, history, security scans), "
         f"210 on the XRP Ledger, 210 on Cardano and 209 on Polygon — see {CATALOG_URL}, "
         f"{SOLANA_CATALOG_URL}, {XRPL_CATALOG_URL}, "
-        f"{CARDANO_CATALOG_URL} and {POLYGON_CATALOG_URL}."
+        f"{CARDANO_CATALOG_URL} and {POLYGON_CATALOG_URL}. "
+        f"Verify Manteclaw signed receipts at {REGISTRY_LOOKUP_URL}; "
+        f"x402 sellers can host their own receipt registry via {REGISTRY_SIGNUP_URL} "
+        f"(badge {REGISTRY_BADGE_TEMPLATE}, verify {REGISTRY_VERIFY_TEMPLATE})."
     ),
     host="0.0.0.0",
     port=PORT,
@@ -486,8 +493,11 @@ wallet snapshots, Chainlink feeds and more.</p>
 <li><a href="https://manteclaw-x402-xrpl.fly.dev/catalog">Full paid API catalog (XRP Ledger)</a> — 210 pay-per-call endpoints, payable in XRP, RLUSD or USDC</li>
 <li><a href="https://manteclaw-x402-cardano.fly.dev/catalog">Full paid API catalog (Cardano)</a> — 210 pay-per-call endpoints, payable in ADA, USDM or USDCx</li>
 <li><a href="https://manteclaw-x402-polygon.fly.dev/catalog">Full paid API catalog (Polygon)</a> — 209 pay-per-call endpoints, payable in USDC</li>
+<li><a href="https://manteclaw-x402-registry.fly.dev/signup">Hosted receipt registry signup</a> — selling x402 endpoints? 100 records free on wallet bind, then $1.00 USDC per 1,000 records; embed your badge <code>https://manteclaw-x402-registry.fly.dev/badge/{namespace}.svg</code> and verify page <code>https://manteclaw-x402-registry.fly.dev/verify/{namespace}</code></li>
+<li><a href="https://manteclaw-x402-registry.fly.dev/receipts/lookup">Receipt lookup</a> — verify a Manteclaw signed receipt</li>
 <li><a href="https://glama.ai/mcp/connectors/dev.fly.manteclaw-mcp-lite/manteclaw-mcp-lite">Glama listing</a></li>
 <li><a href="https://github.com/manteclaw/manteclaw-mcp-lite">GitHub repo</a></li>
+<li><a href="https://github.com/manteclaw/manteclaw-mcp-lite/blob/main/TEST_VECTORS.md">Utility test vectors</a> — normal + edge vectors for all 7 Utilities &amp; reference tools (28 vectors, re-runnable via test_vectors.py; the other 93 live-data tools are not covered by that pack)</li>
 <li><a href="https://payhip.com/Manteclaw">Manteclaw store</a></li>
 </ul>
 <p>Health check: <a href="/health">/health</a></p>
@@ -878,6 +888,7 @@ async def manteclaw_catalog() -> str:
             f"Cardano catalog: {CARDANO_CATALOG_URL}",
             "A fifth paid service covers Polygon natively (209 endpoints: Polygon chain, DeFi, DEX, tokens, staking, POL, gas, bridges, wallets, NFTs, premium reports), paid on Polygon in USDC:",
             f"Polygon catalog: {POLYGON_CATALOG_URL}",
+            f"Receipt registry: verify a Manteclaw signed receipt at {REGISTRY_LOOKUP_URL}; selling x402 endpoints yourself? Sign up at {REGISTRY_SIGNUP_URL} (100 records free on wallet bind, then $1.00 USDC per 1,000 records) and embed your badge {REGISTRY_BADGE_TEMPLATE} / verify page {REGISTRY_VERIFY_TEMPLATE}.",
             "The free lite tools here (100 of them — chain, gas, tokens, DEX, DeFi, stablecoins, markets, ENS, wallets, oracles, converters) are a small sample.",
         ]
     )

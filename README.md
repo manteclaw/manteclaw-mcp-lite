@@ -6,8 +6,14 @@ discovery funnel for the paid **Manteclaw x402 API** — 209 pay-per-call
 endpoints on Base, paid via the x402 protocol in USDC, EURC, AUSD,
 frxUSD, USDT, DAI, GHO or USDe ($0.01–0.25/call, no account, no API
 key). Full catalog: https://manteclaw-x402.fly.dev/catalog — plus a
-Solana-native service (199+ endpoints, payable in USDC, EURC, USDT,
+Solana-native service (209 endpoints, payable in USDC, EURC, USDT,
 PYUSD, USDe or frxUSD): https://manteclaw-x402-solana.fly.dev/catalog
+— plus an XRP Ledger service (210 endpoints, payable in XRP, RLUSD or
+USDC): https://manteclaw-x402-xrpl.fly.dev/catalog
+— plus a Cardano service (210 endpoints, payable in ADA, USDM or
+USDCx): https://manteclaw-x402-cardano.fly.dev/catalog
+— plus a Polygon service (209 endpoints, payable in USDC):
+https://manteclaw-x402-polygon.fly.dev/catalog
 
 **No-overlap rule (v1.1.1):** no lite tool returns the same answer as a
 paid endpoint. Where the paid service sells an exact value, the lite
@@ -242,6 +248,20 @@ Stdio:
 
 See `test-100-output.log` for a captured passing run of the full suite
 and `test-output.log` for the original smoke test.
+
+## Test vectors (utilities)
+
+Normal + edge test vectors for every tool in the Utilities & reference
+category above (7/7 utility tools, 28 vectors; the other 93 live-data
+tools are not covered by this pack — see the coverage note in the file):
+[`TEST_VECTORS.md`](TEST_VECTORS.md) (human-readable, with spec and
+captured live examples) and [`TEST_VECTORS.json`](TEST_VECTORS.json)
+(machine-readable). Re-run them any time:
+
+```bash
+.venv/bin/python test_vectors.py           # against the live endpoint
+.venv/bin/python test_vectors.py --local   # against a locally spawned server
+```
 
 ## Deploy (Fly.io)
 
