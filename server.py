@@ -585,6 +585,159 @@ def _scan_for_markers(value, tool_name: str) -> None:
             _scan_for_markers(v, tool_name)
 
 
+# ===== tool-usage logger (Dec 27, 2026) =====
+# Which tools get used when: aggregate counts only. Per tool:
+# total count, first/last used epoch, UTC by-day counts (90d),
+# last 20 call timestamps. Plus JSON-RPC method counts and a
+# global UTC by-hour series (14d). No arguments, IPs, headers or
+# session ids are retained, so no caller can be correlated to a
+# tool or a time. Persisted atomically to /data/tool-usage.json
+# (single machine, one writer); fail-soft — logging never breaks
+# a tool call. Public aggregate at GET /usage.json + /usage.
+# This adds no tool — the server stays at 100 tools.
+
+_USAGE_LOG = os.environ.get("TOOL_USAGE_LOG") or (
+    "/data/tool-usage.json" if os.path.isdir("/data")
+    else "tool-usage.json"
+)
+_TOOL_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
+_usage_lock = threading.Lock()
+_usage_cache = None
+
+
+def _usage_load() -> dict:
+    global _usage_cache
+    if _usage_cache is None:
+        try:
+            with open(_USAGE_LOG, "r", encoding="utf-8") as fh:
+                _usage_cache = json.load(fh)
+        except Exception:
+            _usage_cache = {}
+        _usage_cache.setdefault("since_epoch", time.time())
+        _usage_cache.setdefault("methods", {})
+        _usage_cache.setdefault("tools", {})
+        _usage_cache.setdefault("by_hour_utc", {})
+    return _usage_cache
+
+
+def _usage_save(state: dict) -> None:
+    parent = os.path.dirname(os.path.abspath(_USAGE_LOG))
+    os.makedirs(parent, exist_ok=True)
+    tmp = _USAGE_LOG + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(state, fh, separators=(",", ":"))
+    os.replace(tmp, _USAGE_LOG)
+
+
+def _record_usage(method: str, tool_name: str = "") -> None:
+    try:
+        now = time.time()
+        day = time.strftime("%Y-%m-%d", time.gmtime(now))
+        hour = time.strftime("%Y-%m-%dT%H:00Z", time.gmtime(now))
+        with _usage_lock:
+            state = _usage_load()
+            methods = state["methods"]
+            methods[method] = methods.get(method, 0) + 1
+            hours = state["by_hour_utc"]
+            hours[hour] = hours.get(hour, 0) + 1
+            hour_cut = time.strftime(
+                "%Y-%m-%dT%H:00Z",
+                time.gmtime(now - 14 * 24 * 3600))
+            for h in [h for h in hours if h < hour_cut]:
+                del hours[h]
+            if method == "tools/call":
+                name = tool_name if _TOOL_NAME_RE.match(
+                    tool_name or "") else "unknown"
+                tool = state["tools"].setdefault(name, {
+                    "count": 0, "first_epoch": now,
+                    "last_epoch": now, "by_day": {},
+                    "recent_epochs": []})
+                tool["count"] += 1
+                tool["last_epoch"] = now
+                tool["by_day"][day] = \
+                    tool["by_day"].get(day, 0) + 1
+                day_cut = time.strftime(
+                    "%Y-%m-%d",
+                    time.gmtime(now - 90 * 24 * 3600))
+                for d in [d for d in tool["by_day"]
+                          if d < day_cut]:
+                    del tool["by_day"][d]
+                tool["recent_epochs"] = (
+                    tool["recent_epochs"] + [now])[-20:]
+            _usage_save(state)
+    except Exception:
+        pass  # usage logging must never break a call
+
+
+def _usage_report() -> dict:
+    def _iso(epoch):
+        return (datetime.fromtimestamp(epoch, timezone.utc)
+                .strftime("%Y-%m-%dT%H:%M:%SZ") if epoch else None)
+
+    with _usage_lock:
+        state = json.loads(json.dumps(_usage_load()))
+    tools = []
+    for name, t in state["tools"].items():
+        tools.append({
+            "tool": name, "count": t["count"],
+            "first_used_utc": _iso(t.get("first_epoch")),
+            "last_used_utc": _iso(t.get("last_epoch")),
+            "by_day": dict(sorted(t.get("by_day", {}).items())),
+            "recent_used_utc": [_iso(e) for e in
+                                t.get("recent_epochs", [])],
+        })
+    tools.sort(key=lambda t: (-t["count"], t["tool"]))
+    return {
+        "service": "manteclaw-mcp-lite tool usage",
+        "generated_at": _iso(time.time()),
+        "since_utc": _iso(state.get("since_epoch")),
+        "total_calls": sum(t["count"] for t in tools),
+        "distinct_tools_used": len(tools),
+        "methods": dict(sorted(state["methods"].items())),
+        "by_hour_utc": dict(sorted(
+            state["by_hour_utc"].items())),
+        "tools": tools,
+        "privacy": ("aggregate counts and timestamps only; no "
+                    "arguments, IPs, headers or session ids "
+                    "are retained"),
+    }
+
+
+@mcp.custom_route("/usage.json", methods=["GET"])
+async def usage_json(request: Request) -> JSONResponse:
+    return JSONResponse(_usage_report(), headers={
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "no-store"})
+
+
+@mcp.custom_route("/usage", methods=["GET"])
+async def usage_page(request: Request) -> HTMLResponse:
+    import html as _html
+
+    d = _usage_report()
+    rows = "".join(
+        "<tr><td>%s</td><td>%d</td><td>%s</td><td>%s</td></tr>"
+        % (_html.escape(t["tool"]), t["count"],
+           _html.escape(t["first_used_utc"] or ""),
+           _html.escape(t["last_used_utc"] or ""))
+        for t in d["tools"])
+    return HTMLResponse(
+        "<!doctype html><meta charset=utf-8>"
+        "<title>MCP Lite tool usage</title>"
+        "<style>body{font-family:system-ui,sans-serif;"
+        "margin:2rem}table{border-collapse:collapse}"
+        "td,th{border:1px solid #ccc;padding:4px 8px;"
+        "font-size:14px;text-align:left}</style>"
+        "<h1>MCP Lite tool usage</h1><p>%d tool calls, %d "
+        "tools used since %s. Aggregate counts only — no "
+        "arguments or caller data.</p><table><tr><th>tool"
+        "</th><th>calls</th><th>first used (UTC)</th><th>"
+        "last used (UTC)</th></tr>%s</table>"
+        % (d["total_calls"], d["distinct_tools_used"],
+           _html.escape(d["since_utc"] or ""), rows),
+        headers={"Cache-Control": "no-store"})
+
+
 class MarkerLoggerMiddleware:
     """Pure-ASGI middleware: inspect POST /mcp JSON-RPC tools/call bodies
     for task markers, then replay the body downstream byte-identical."""
@@ -612,12 +765,18 @@ class MarkerLoggerMiddleware:
             payload = None
         calls = payload if isinstance(payload, list) else [payload]
         for call in calls:
-            if isinstance(call, dict) and call.get("method") == "tools/call":
+            if isinstance(call, dict) and call.get("method") in (
+                    "tools/call", "tools/list", "initialize",
+                    "ping"):
                 params = call.get("params") or {}
-                _scan_for_markers(
-                    params.get("arguments") or {},
-                    str(params.get("name") or "unknown"),
-                )
+                _record_usage(
+                    call["method"],
+                    str(params.get("name") or ""))
+                if call.get("method") == "tools/call":
+                    _scan_for_markers(
+                        params.get("arguments") or {},
+                        str(params.get("name") or "unknown"),
+                    )
         replayed = False
 
         async def replay_receive():
