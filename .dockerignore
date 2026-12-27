@@ -1,0 +1,16 @@
+.venv
+__pycache__
+*.log
+.git
+.github
+test_*.py
+TEST_VECTORS.json
+TEST_VECTORS.md
+llms-install.md
+logo.png
+markers.jsonl
+markers.jsonl.tmp
+*-audit*.md
+use-when-drafts.md
+overlap-audit-*.md
+solana-overlap-audit.md
