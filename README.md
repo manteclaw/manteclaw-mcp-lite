@@ -1,6 +1,7 @@
 # Manteclaw MCP Lite
 
 [![manteclaw-mcp-lite MCP server](https://glama.ai/mcp/connectors/dev.fly.manteclaw-mcp-lite/manteclaw-mcp-lite/badges/score.svg)](https://glama.ai/mcp/connectors/dev.fly.manteclaw-mcp-lite/manteclaw-mcp-lite)
+[![Listed on MCPMails](https://mcpmails.com/directory/badge/manteclaw-mcp-lite.svg?style=readme)](https://mcpmails.com/directory/manteclaw-mcp-lite)
 
 A free, thin MCP (Model Context Protocol) server — **100 tools**, all
 previews: bands, buckets, rounded figures and short top-N lists. It is a
