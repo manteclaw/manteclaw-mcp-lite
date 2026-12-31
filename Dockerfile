@@ -3,7 +3,7 @@
 # Glama introspection). Base is minor-pinned; pin by digest at release time
 # from a machine with Docker (`docker buildx imagetools inspect
 # python:3.12-slim`) — do not hand-write a digest.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
